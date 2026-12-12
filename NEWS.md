@@ -1,4 +1,4 @@
-# GlassSlipper 0.0.0.9000
+# GlassSlipper 0.1.0
 
 * Initial development version.
 * `Slipper()` compares nested lavaan growth models: fit indices, sequential
