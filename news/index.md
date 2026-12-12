@@ -1,6 +1,6 @@
 # Changelog
 
-## GlassSlipper 0.0.0.9000
+## GlassSlipper 0.1.0
 
 - Initial development version.
 - [`Slipper()`](https://jonathan-l-chia.github.io/GlassSlipper/reference/Slipper.md)
