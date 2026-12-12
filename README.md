@@ -7,9 +7,8 @@ Glass Slipper Fallacy and Latent Growth Mixture Modelling* (IJBD).
 ## Install
 
 ```r
-# from a local folder
-install.packages("path/to/GlassSlipper", repos = NULL, type = "source")
-# or: devtools::install("path/to/GlassSlipper")
+install.packages("pak")
+pak::pak("Jonathan-L-Chia/GlassSlipper")
 ```
 
 ## Usage
