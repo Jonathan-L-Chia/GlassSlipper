@@ -1,0 +1,23 @@
+bibentry(
+  bibtype = "Article",
+  title   = "When the best-fit model is not best: The glass slipper fallacy and latent growth mixture modelling",
+  author  = c(
+    person("Jonathan L.", "Chia"),
+    person("Markus", "Wettstein"),
+    person("Andree", "Hartanto")
+  ),
+  journal = "International Journal of Behavioral Development",
+  year    = "2026",
+  doi     = "10.1177/01650254261471350",
+  header  = "To cite the method implemented in GlassSlipper, please use:"
+)
+
+bibentry(
+  bibtype = "Manual",
+  title   = "GlassSlipper: Baseline Model Selection for Latent Growth Mixture Modelling",
+  author  = person("Jonathan L.", "Chia"),
+  year    = "2026",
+  note    = paste("R package version", packageDescription("GlassSlipper")$Version),
+  url     = "https://github.com/Jonathan-L-Chia/GlassSlipper",
+  header  = "To cite the GlassSlipper package itself, please use:"
+)
