@@ -23,13 +23,13 @@ best: The glass slipper fallacy and latent growth mixture modelling.”
     }
 
 Chia J (2026). *GlassSlipper: Baseline Model Selection for Latent Growth
-Mixture Modelling*. R package version 0.0.0.9000,
+Mixture Modelling*. R package version 0.1.0,
 <https://github.com/Jonathan-L-Chia/GlassSlipper>.
 
     @Manual{,
       title = {GlassSlipper: Baseline Model Selection for Latent Growth Mixture Modelling},
       author = {Jonathan L. Chia},
       year = {2026},
-      note = {R package version 0.0.0.9000},
+      note = {R package version 0.1.0},
       url = {https://github.com/Jonathan-L-Chia/GlassSlipper},
     }
