@@ -1,7 +1,7 @@
 Package: GlassSlipper
 Type: Package
 Title: Baseline Model Selection for Latent Growth Mixture Modelling
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: person("Jonathan L.", "Chia", email = "jonathan.chia@jcu.edu.au",
     role = c("aut", "cre"))
 Description: Tools implementing the 'expansive model' approach of Chia,
