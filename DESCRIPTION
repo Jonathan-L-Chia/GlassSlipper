@@ -1,0 +1,19 @@
+Package: GlassSlipper
+Type: Package
+Title: Baseline Model Selection for Latent Growth Mixture Modelling
+Version: 0.0.0.9000
+Authors@R: person("Jonathan L.", "Chia", email = "jonathan.chia@jcu.edu.au",
+    role = c("aut", "cre"))
+Description: Tools implementing the 'expansive model' approach of Chia,
+    Wettstein, and Hartanto (2026) <doi:10.1177/01650254261471350>. Given a
+    set of nested lavaan growth models, 'Slipper()' reports fit indices and
+    chi-square difference tests, flags which models show acceptable fit, and
+    identifies the most expansive acceptable-fitting model to serve as the
+    baseline for subsequent mixture analyses.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.0.0)
+Imports: graphics, lavaan (>= 0.6-12), stats
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.2
