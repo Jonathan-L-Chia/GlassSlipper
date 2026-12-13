@@ -13,9 +13,14 @@ Description: Tools implementing the 'expansive model' approach of Chia,
 License: MIT + file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.0.0)
-Imports: graphics, lavaan (>= 0.6-12), stats
+Imports: 
+    graphics,
+    lavaan (>= 0.6-12),
+    stats,
+    utils
 Suggests: 
     knitr,
+    OpenMx,
     rmarkdown,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
