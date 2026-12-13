@@ -10,10 +10,17 @@
 #' @param y Character vector of outcome columns, in wave order
 #'   (e.g., `c("LS_T1", "LS_T2", "LS_T3")`).
 #' @param time Character vector of time-score columns, same order as `y`
-#'   (e.g., `c("T1", "T2", "T3")`). A time may be missing only where the
-#'   matching outcome is missing.
-#' @param degree Polynomial degree: 0 (intercept only), 1 (linear), 2
-#'   (quadratic), or 3 (cubic). Needs at least `degree + 2` waves.
+#'   (e.g., `c("T1", "T2", "T3")`). Each column holds, for every person, the
+#'   time of that wave's measurement on one common numeric scale (same unit and
+#'   same origin in every column). A time may be missing only where the matching
+#'   outcome is missing. See the section "Constructing the time variables".
+#' @param degree Polynomial degree of the growth trajectory, which sets the
+#'   growth factors that are estimated: 0 = intercept only (`i`); 1 = linear
+#'   (`i`, `s`); 2 = quadratic (`i`, `s`, `q`); 3 = cubic (`i`, `s`, `q`, `c`).
+#'   Each step adds one growth factor (with a mean, a variance, and covariances)
+#'   whose loadings are each person's time raised to that power. Needs at least
+#'   `degree + 2` waves (for example, 4 waves for a quadratic model and 5 for a
+#'   cubic model).
 #' @param resid_equal Logical. Constrain residual variances equal across waves.
 #' @param approx_fit Logical. If `TRUE`, also report approximate CFI, RMSEA, and
 #'   SRMR from a lavaan model whose loadings are fixed to the sample-average
@@ -27,10 +34,74 @@
 #' cautiously; likelihood-ratio comparisons are available through [SlipperTV()]
 #' or `OpenMx::mxCompare()` on the `$model` elements.
 #'
+#' @section How time enters the model:
+#' One model is fitted to the whole sample (growth is not estimated person by
+#' person). For person j at wave w the model is
+#' `outcome(j, w) = i(j) + s(j) * t(j, w) + q(j) * t(j, w)^2 + residual`,
+#' where `t(j, w)` is that person's own observed time from the matching column
+#' in `time`. In a standard growth model the loadings of the slope are the same
+#' for everyone (0, 1, 2, ...); here they are person-specific fixed constants
+#' read from the data. The growth factors `i`, `s`, and `q` remain latent
+#' variables with a mean, a variance, and covariances across people. The
+#' likelihood is computed person by person, so each person contributes
+#' information according to when they were actually measured. A "wave" is only a
+#' label that pairs an outcome column with its time column. Times are treated as
+#' fixed, known values; measurement error in time is not modelled.
+#'
+#' @section Constructing the time variables:
+#' Data must be wide: one row per person, one outcome column and one time column
+#' per wave, with the time columns in the same wave order as the outcome
+#' columns (for example `LS_T1, LS_T2, LS_T3` and `T1, T2, T3`).
+#'
+#' * Each time column gives, for every person, the time of that measurement.
+#'   All time columns must share one unit (for example years) and one origin.
+#' * The origin (time = 0) defines the intercept, so choose it deliberately: a
+#'   common study baseline, a meaningful age (for example age 65), or each
+#'   person's own first measurement (time since entry, so that the first time
+#'   column is 0 for everyone).
+#' * Build times from dates as `(date - origin) / 365.25` (years), or from age as
+#'   `age - centring age`. Do not use the wave number (1, 2, 3) unless everyone
+#'   really was measured at equal intervals; doing so reproduces a standard
+#'   growth model and discards the timing information.
+#' * If you centre or rescale, apply the same constant to every time column. Do
+#'   not centre each column by its own mean, because that removes differences
+#'   between waves.
+#' * Avoid raw ages or calendar years (for example 1998, 2004): the intercept
+#'   would refer to year 0, and squared or cubed values cause numerical
+#'   problems. Centre them first.
+#' * A time may be missing only where the matching outcome is missing; if a time
+#'   is missing for an observed outcome, the function stops with an error.
+#' * Long-format data should be reshaped to wide first, for example with
+#'   `reshape(direction = "wide")`.
+#'
+#' @section Interpreting the parameters:
+#' Parameters are in the units of your time variable; they are not tied to a
+#' wave interval or to the average gap between waves.
+#'
+#' * `mean_i`: average expected outcome at time = 0 (the origin you chose),
+#'   not necessarily the first wave.
+#' * `mean_s` (linear model): average change in the outcome per 1 unit of time.
+#'   It is the same whether a person's waves were close together or far apart,
+#'   because each person's own times enter the model.
+#' * `mean_s` and `mean_q` (quadratic model): `mean_s` is the average rate of
+#'   change at time = 0 and `mean_q` describes curvature. The average rate of
+#'   change at time t is `mean_s + 2 * mean_q * t`, so it shifts by
+#'   `2 * mean_q` per unit of time. For cubic models, `mean_c` adds a further
+#'   term, and the rate at time t is `mean_s + 2 * mean_q * t + 3 * mean_c * t^2`.
+#' * `var_*` and `cov_*`: variances and covariances of the growth factors across
+#'   people. They also depend on the time origin; for example `var_i` is the
+#'   variance of status at time = 0, and `cov_i_s` changes if the origin moves.
+#' * `resid_var`: residual variance (shared across waves when
+#'   `resid_equal = TRUE`).
+#'
+#' The time values in `approx_fit` use the sample average (or median) time at
+#' each wave; they affect only the approximate CFI, RMSEA, and SRMR, not the
+#' main estimates.
+#'
 #' @return An object of class `"growthTV"`: a list with `model` (fitted OpenMx
 #' model), `estimates`, `fit` (n, npar, -2LL, AIC, BIC), `approx` (approximate
 #' fit indices or `NULL`), `approx_model` (lavaan object or `NULL`),
-#' `time_reference`, `degree`, `growth_factors`, and `notes`.
+#' `time_reference`, `time_range`, `degree`, `growth_factors`, and `notes`.
 #'
 #' @examples
 #' \donttest{
@@ -84,6 +155,7 @@ growthTV <- function(data, y, time, degree = 1, resid_equal = TRUE,
   t_ref <- vapply(time, function(v)
     if (time_summary == "mean") mean(data[[v]], na.rm = TRUE) else
       stats::median(data[[v]], na.rm = TRUE), numeric(1))
+  time_range <- range(unlist(data[time]), na.rm = TRUE)
   approx <- approx_model <- NULL
   if (approx_fit) {
     approx_model <- .tv_approx(data, y, t_ref, degree, resid_equal)
@@ -101,7 +173,8 @@ growthTV <- function(data, y, time, degree = 1, resid_equal = TRUE,
          fit = data.frame(n = n, npar = npar, m2ll = m2ll,
                           aic = m2ll + 2 * npar, bic = m2ll + log(n) * npar),
          approx = approx, approx_model = approx_model,
-         time_reference = t_ref, degree = degree, growth_factors = fac,
+         time_reference = t_ref, time_range = time_range, degree = degree,
+         growth_factors = fac,
          resid_equal = resid_equal, notes = notes),
     class = "growthTV")
 }
@@ -122,6 +195,9 @@ print.growthTV <- function(x, digits = 3, ...) {
   if (!is.null(x$approx))
     cat(sprintf("Approximate fit: CFI = %.3f | RMSEA = %.3f | SRMR = %.3f\n",
                 x$approx$cfi, x$approx$rmsea, x$approx$srmr))
+  cat(sprintf(paste0("Observed time range: %.2f to %.2f. mean_i refers to time = 0; ",
+                     "slopes are per 1 unit of the time variable.\n"),
+              x$time_range[1], x$time_range[2]))
   if (length(x$notes)) {
     cat("\nNotes:\n"); for (n in x$notes) cat(" - ", n, "\n", sep = "")
   }
