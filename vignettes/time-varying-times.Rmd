@@ -1,0 +1,160 @@
+---
+title: "Individually varying measurement times"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Individually varying measurement times}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>",
+  eval = requireNamespace("OpenMx", quietly = TRUE)
+)
+```
+
+## When to use these functions
+
+`Slipper()` assumes that everyone is measured at the same times (for example,
+waves 0, 1, 2, 3, 4). In many panel studies, people are measured at different
+times. Two functions handle this case, using each person's own observed times as
+their growth-factor loadings (definition variables in OpenMx):
+
+- `growthTV()` estimates one latent growth model and reports the estimates. It
+  does not recommend a model.
+- `SlipperTV()` compares intercept-only, linear, quadratic, and (optionally)
+  cubic models and recommends the most expansive acceptable baseline, following
+  the glass slipper approach (Chia, Wettstein, & Hartanto, 2026). Use it if you
+  plan to run latent growth mixture models next.
+
+OpenMx is an optional dependency, so install it first if needed:
+`install.packages("OpenMx")`.
+
+## Data format
+
+Data are wide, with one outcome column and one time column per wave, in the
+same order:
+
+| LS_T1 | LS_T2 | LS_T3 | T1 | T2 | T3 |
+|-------|-------|-------|----|----|----|
+
+A time may be missing only where the matching outcome is missing.
+
+## Example data
+
+`simulateTV()` generates data with individually varying times. By default, 80%
+of the sample follows a linear trajectory and 20% a quadratic one, as in the
+glass slipper scenario.
+
+```{r}
+library(GlassSlipper)
+dat <- simulateTV(n = 400, waves = 4, seed = 1)
+y  <- paste0("LS_T", 1:4)
+tt <- paste0("T", 1:4)
+head(dat[, c(y, tt)])
+```
+
+## Estimating one model with `growthTV()`
+
+```{r}
+lin <- growthTV(dat, y = y, time = tt, degree = 1)
+lin
+```
+
+Set `approx_fit = TRUE` to add approximate CFI, RMSEA, and SRMR. These come from
+a lavaan model whose loadings are fixed to the sample-average time at each wave.
+They are descriptive approximations, because a saturated model is not defined
+when loadings differ by person; they become less accurate as timing varies more.
+
+```{r}
+growthTV(dat, y = y, time = tt, degree = 1, approx_fit = TRUE)$approx
+```
+
+## Choosing a baseline with `SlipperTV()`
+
+```{r}
+out <- SlipperTV(dat, y = y, time = tt, max_degree = 2)
+out
+```
+
+The selected model is the most expansive model that has acceptable approximate
+fit and passes a gate relative to the next less expansive model (a significant
+likelihood-ratio test or a lower BIC, by default). The `gate` argument changes
+this rule (`"lrt"`, `"bic"`, or `"none"`). The conventional choice from
+sequential likelihood-ratio testing is shown for comparison.
+
+```{r}
+out$selected
+out$growth_factors
+```
+
+The selected `growthTV` object is available in `out$selected_fit`, and all
+fitted models are in `out$fits`.
+
+## Next steps: mixture analysis in R
+
+`growthTV()` and `SlipperTV()` cover the baseline-model step. For the mixture
+step, `out$growth_factors` tells you which growth factors to carry into every
+mixture model. One R option is the `lcmm` package, which fits latent class
+mixtures of mixed models on long-format data and therefore handles individually
+varying times directly.
+
+```{r, eval = FALSE}
+library(lcmm)
+
+# wide -> long (outcome and time columns paired by wave)
+long <- reshape(dat, direction = "long", idvar = "id", timevar = "wave",
+                varying = list(y, tt), v.names = c("LS", "time"))
+
+# example: linear baseline selected by SlipperTV()
+m1 <- hlme(LS ~ time, random = ~ time, subject = "id", ng = 1, data = long)
+m2 <- gridsearch(
+  hlme(LS ~ time, mixture = ~ time, random = ~ time, subject = "id",
+       ng = 2, nwg = TRUE, data = long),
+  rep = 50, maxiter = 30, minit = m1)
+m3 <- gridsearch(
+  hlme(LS ~ time, mixture = ~ time, random = ~ time, subject = "id",
+       ng = 3, nwg = TRUE, data = long),
+  rep = 50, maxiter = 30, minit = m1)
+
+summarytable(m1, m2, m3)   # BIC, entropy, class sizes
+postprob(m2)               # classification quality
+```
+
+For a quadratic baseline, use `LS ~ time + I(time^2)` for the fixed and mixture
+parts and `random = ~ time + I(time^2)` (or a reduced random part if the model
+does not converge).
+
+Points to report and check:
+
+- **Class-specific variances.** `lcmm` shares the random-effects covariance
+  across classes up to a proportionality factor (`nwg = TRUE`) and uses one
+  residual variance. If you expect classes that differ in variance (as in the
+  glass slipper scenario), state this limitation or use software that frees
+  these parameters by class (for example, Mplus).
+- **Selection criteria.** Compare K = 1, 2, 3, ... by BIC, entropy, smallest
+  class size (treat classes under about 5% with caution), interpretability, and
+  theory. A bootstrap likelihood-ratio test is not available in `lcmm`.
+- **Classification uncertainty.** Classes are probabilistic. When relating class
+  membership to covariates or outcomes, carry uncertainty forward (for example,
+  the three-step approach of Asparouhov & Muthen, 2014, using the posterior
+  probabilities from `postprob()`), rather than treating assigned classes as
+  known.
+- **Report the decision procedure**, including the baseline models compared and
+  their fit.
+
+## References
+
+Asparouhov, T., & Muthen, B. (2014). Auxiliary variables in mixture modeling:
+Three-step approaches using Mplus. *Structural Equation Modeling, 21*(3),
+329-341.
+
+Chia, J. L., Wettstein, M., & Hartanto, A. (2026). When the best-fit model is
+not best: The glass slipper fallacy and latent growth mixture modelling.
+*International Journal of Behavioral Development*.
+https://doi.org/10.1177/01650254261471350
+
+Proust-Lima, C., Philipps, V., & Liquet, B. (2017). Estimation of extended mixed
+models using latent classes and latent processes: The R package lcmm. *Journal
+of Statistical Software, 78*(2), 1-56.
