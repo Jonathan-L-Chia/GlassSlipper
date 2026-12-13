@@ -32,6 +32,12 @@
       <ul class="navbar-nav me-auto">
 <li class="nav-item"><a class="nav-link" href="articles/GlassSlipper.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
+<li><a class="dropdown-item" href="articles/time-varying-times.html">Individually varying measurement times</a></li>
+  </ul>
+</li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
       </ul>
 <ul class="navbar-nav">
@@ -85,6 +91,21 @@
 <span><span class="va">out</span><span class="op">$</span><span class="va">selected</span>       <span class="co"># most expansive model with acceptable fit</span></span>
 <span><span class="va">out</span><span class="op">$</span><span class="va">conventional</span>   <span class="co"># model retained by sequential chi-square testing</span></span>
 <span><span class="va">out</span><span class="op">$</span><span class="va">fit</span>; <span class="va">out</span><span class="op">$</span><span class="va">lrt</span>   <span class="co"># data frames</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="individually-varying-measurement-times">Individually varying measurement times<a class="anchor" aria-label="anchor" href="#individually-varying-measurement-times"></a>
+</h2>
+<p>If people are measured at different times, <code><a href="reference/growthTV.html">growthTV()</a></code> estimates a latent growth model using each person’s own times as loadings (OpenMx), and <code><a href="reference/SlipperTV.html">SlipperTV()</a></code> recommends a baseline model by the glass slipper approach. See <code><a href="articles/time-varying-times.html">vignette("time-varying-times")</a></code>.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"OpenMx"</span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/Jonathan-L-Chia/GlassSlipper" class="external-link">GlassSlipper</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/simulateTV.html">simulateTV</a></span><span class="op">(</span>n <span class="op">=</span> <span class="fl">400</span>, waves <span class="op">=</span> <span class="fl">4</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">y</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"LS_T"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">)</span></span>
+<span><span class="va">tt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"T"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="reference/growthTV.html">growthTV</a></span><span class="op">(</span><span class="va">dat</span>, y <span class="op">=</span> <span class="va">y</span>, time <span class="op">=</span> <span class="va">tt</span>, degree <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/SlipperTV.html">SlipperTV</a></span><span class="op">(</span><span class="va">dat</span>, y <span class="op">=</span> <span class="va">y</span>, time <span class="op">=</span> <span class="va">tt</span>, max_degree <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">

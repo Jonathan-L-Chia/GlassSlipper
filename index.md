@@ -42,3 +42,26 @@ out$selected       # most expansive model with acceptable fit
 out$conventional   # model retained by sequential chi-square testing
 out$fit; out$lrt   # data frames
 ```
+
+## Individually varying measurement times
+
+If people are measured at different times,
+[`growthTV()`](https://jonathan-l-chia.github.io/GlassSlipper/reference/growthTV.md)
+estimates a latent growth model using each person’s own times as
+loadings (OpenMx), and
+[`SlipperTV()`](https://jonathan-l-chia.github.io/GlassSlipper/reference/SlipperTV.md)
+recommends a baseline model by the glass slipper approach. See
+[`vignette("time-varying-times")`](https://jonathan-l-chia.github.io/GlassSlipper/articles/time-varying-times.md).
+
+``` r
+
+install.packages("OpenMx")
+library(GlassSlipper)
+
+dat <- simulateTV(n = 400, waves = 4, seed = 1)
+y  <- paste0("LS_T", 1:4)
+tt <- paste0("T", 1:4)
+
+growthTV(dat, y = y, time = tt, degree = 1)
+SlipperTV(dat, y = y, time = tt, max_degree = 2)
+```
