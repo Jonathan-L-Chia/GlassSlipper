@@ -88,10 +88,29 @@ growth mixture models next.</li>
 <code>install.packages("OpenMx")</code>.</p>
 </div>
 <div class="section level2">
-<h2 id="data-format">Data format<a class="anchor" aria-label="anchor" href="#data-format"></a>
+<h2 id="how-time-enters-the-model">How time enters the model<a class="anchor" aria-label="anchor" href="#how-time-enters-the-model"></a>
 </h2>
-<p>Data are wide, with one outcome column and one time column per wave,
-in the same order:</p>
+<p>One model is fitted to the whole sample; growth is not estimated
+person by person. For person <em>j</em> at wave <em>w</em>, the model
+is:</p>
+<pre><code><span><span class="fu">outcome</span><span class="op">(</span><span class="va">j</span>, <span class="va">w</span><span class="op">)</span> <span class="op">=</span> <span class="fu">i</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="op">+</span> <span class="fu">s</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">j</span>, <span class="va">w</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/quit.html" class="external-link">q</a></span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">j</span>, <span class="va">w</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="va">residual</span></span></code></pre>
+<p><code>t(j, w)</code> is that person’s own observed time, taken from
+the matching time column. In a standard growth model, the slope loadings
+are the same for everyone (0, 1, 2, …). Here they are person-specific
+constants read from the data. The growth factors <code>i</code>,
+<code>s</code>, and <code>q</code> remain latent variables with a mean,
+a variance, and covariances across people. The likelihood is computed
+person by person, so each person contributes information according to
+when they were actually measured. A “wave” is only a label that pairs an
+outcome column with its time column. Times are treated as fixed, known
+values; measurement error in time is not modelled.</p>
+</div>
+<div class="section level2">
+<h2 id="data-format-and-constructing-the-time-variables">Data format and constructing the time variables<a class="anchor" aria-label="anchor" href="#data-format-and-constructing-the-time-variables"></a>
+</h2>
+<p>Data must be <strong>wide</strong>: one row per person, one outcome
+column and one time column per wave, with the time columns in the same
+wave order as the outcome columns.</p>
 <table class="table">
 <thead><tr class="header">
 <th>LS_T1</th>
@@ -101,9 +120,133 @@ in the same order:</p>
 <th>T2</th>
 <th>T3</th>
 </tr></thead>
-<tbody></tbody>
+<tbody>
+<tr class="odd">
+<td>51.2</td>
+<td>53.0</td>
+<td>55.1</td>
+<td>0.0</td>
+<td>1.9</td>
+<td>4.1</td>
+</tr>
+<tr class="even">
+<td>49.8</td>
+<td>52.4</td>
+<td>54.0</td>
+<td>0.3</td>
+<td>2.2</td>
+<td>3.8</td>
+</tr>
+</tbody>
 </table>
-<p>A time may be missing only where the matching outcome is missing.</p>
+<p>Rules for the time columns:</p>
+<ol style="list-style-type: decimal">
+<li>Each time column gives, for every person, the time of that
+measurement. All time columns must share <strong>one unit</strong> (for
+example years) and <strong>one origin</strong>.</li>
+<li>The origin (time = 0) defines the intercept, so choose it
+deliberately: a common study baseline, a meaningful age (for example age
+65), or each person’s own first measurement (time since entry, so the
+first time column is 0 for everyone).</li>
+<li>Do not use the wave number (1, 2, 3) unless everyone really was
+measured at equal intervals. Doing so reproduces a standard growth model
+and discards the timing information.</li>
+<li>If you centre or rescale, apply the <strong>same constant to every
+time column</strong>. Do not centre each column by its own mean, because
+that removes differences between waves.</li>
+<li>Avoid raw ages or calendar years (for example 1998, 2004). The
+intercept would refer to year 0, and squared or cubed values cause
+numerical problems. Centre them first.</li>
+<li>A time may be missing only where the matching outcome is missing. If
+a time is missing for an observed outcome, the functions stop with an
+error.</li>
+</ol>
+<p>Common ways to build the columns (these snippets refer to
+hypothetical columns in your own data, so they are not run here):</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">tt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"T"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># (a) From interview dates: years since a common study origin</span></span>
+<span><span class="va">origin</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2010-01-01"</span><span class="op">)</span></span>
+<span><span class="va">date_cols</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"date1"</span>, <span class="st">"date2"</span>, <span class="st">"date3"</span><span class="op">)</span></span>
+<span><span class="va">dat</span><span class="op">[</span><span class="va">tt</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">dat</span><span class="op">[</span><span class="va">date_cols</span><span class="op">]</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">d</span> <span class="op">-</span> <span class="va">origin</span><span class="op">)</span> <span class="op">/</span> <span class="fl">365.25</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># (b) From age, centred at a meaningful age (intercept = expected outcome at 65)</span></span>
+<span><span class="va">age_cols</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"age1"</span>, <span class="st">"age2"</span>, <span class="st">"age3"</span><span class="op">)</span></span>
+<span><span class="va">dat</span><span class="op">[</span><span class="va">tt</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">dat</span><span class="op">[</span><span class="va">age_cols</span><span class="op">]</span>, <span class="kw">function</span><span class="op">(</span><span class="va">a</span><span class="op">)</span> <span class="va">a</span> <span class="op">-</span> <span class="fl">65</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># (c) Time since each person's own first measurement (T1 is 0 for everyone)</span></span>
+<span><span class="va">dat</span><span class="op">[</span><span class="va">tt</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">dat</span><span class="op">[</span><span class="va">age_cols</span><span class="op">]</span>, <span class="kw">function</span><span class="op">(</span><span class="va">a</span><span class="op">)</span> <span class="va">a</span> <span class="op">-</span> <span class="va">dat</span><span class="op">$</span><span class="va">age1</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># (d) Change the unit: slopes become change per 2 years</span></span>
+<span><span class="va">dat</span><span class="op">[</span><span class="va">tt</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">dat</span><span class="op">[</span><span class="va">tt</span><span class="op">]</span>, <span class="kw">function</span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="va">v</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span></span></code></pre></div>
+<p>If your data are in long format, reshape them to wide first, for
+example with
+<code>reshape(long_data, direction = "wide", idvar = "id", timevar = "wave", v.names = c("LS", "time"))</code>,
+and then pass the resulting column names to <code>y</code> and
+<code>time</code>.</p>
+<p>A quick check before fitting: the range of each time column should
+look like the study design (for example, the first column near 0 and the
+last column near the end of follow-up), and the columns should be in
+wave order.</p>
+</div>
+<div class="section level2">
+<h2 id="growth-models-and-the-degree-arguments">Growth models and the <code>degree</code> arguments<a class="anchor" aria-label="anchor" href="#growth-models-and-the-degree-arguments"></a>
+</h2>
+<p>The shape of the trajectory is set by the polynomial degree. Each
+step up adds one growth factor, with a mean, a variance, and covariances
+across people:</p>
+<table class="table">
+<thead><tr class="header">
+<th>Degree</th>
+<th>Model</th>
+<th>Growth factors</th>
+<th>Minimum waves</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>0</td>
+<td>Intercept only</td>
+<td><code>i</code></td>
+<td>3</td>
+</tr>
+<tr class="even">
+<td>1</td>
+<td>Linear</td>
+<td>
+<code>i</code>, <code>s</code>
+</td>
+<td>3</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>Quadratic</td>
+<td>
+<code>i</code>, <code>s</code>, <code>q</code>
+</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td>3</td>
+<td>Cubic</td>
+<td>
+<code>i</code>, <code>s</code>, <code>q</code>, <code>c</code>
+</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>In <code><a href="../reference/growthTV.html">growthTV()</a></code>, <code>degree</code> chooses the single
+model that is fitted.</li>
+<li>In <code><a href="../reference/SlipperTV.html">SlipperTV()</a></code>, <code>max_degree</code> chooses the
+most expansive model considered. All models from degree 0 up to
+<code>max_degree</code> are fitted and compared, so
+<code>max_degree = 2</code> compares intercept-only, linear, and
+quadratic models. The most expansive acceptable model is recommended, so
+choose the highest degree you consider theoretically plausible and that
+your number of waves supports.</li>
+</ul>
 </div>
 <div class="section level2">
 <h2 id="example-data">Example data<a class="anchor" aria-label="anchor" href="#example-data"></a>
@@ -111,7 +254,7 @@ in the same order:</p>
 <p><code><a href="../reference/simulateTV.html">simulateTV()</a></code> generates data with individually varying
 times. By default, 80% of the sample follows a linear trajectory and 20%
 a quadratic one, as in the glass slipper scenario.</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/Jonathan-L-Chia/GlassSlipper" class="external-link">GlassSlipper</a></span><span class="op">)</span></span>
 <span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTV.html">simulateTV</a></span><span class="op">(</span>n <span class="op">=</span> <span class="fl">400</span>, waves <span class="op">=</span> <span class="fl">4</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">y</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"LS_T"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">)</span></span>
@@ -128,7 +271,7 @@ a quadratic one, as in the glass slipper scenario.</p>
 <div class="section level2">
 <h2 id="estimating-one-model-with-growthtv">Estimating one model with <code>growthTV()</code><a class="anchor" aria-label="anchor" href="#estimating-one-model-with-growthtv"></a>
 </h2>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">lin</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/growthTV.html">growthTV</a></span><span class="op">(</span><span class="va">dat</span>, y <span class="op">=</span> <span class="va">y</span>, time <span class="op">=</span> <span class="va">tt</span>, degree <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">lin</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -143,21 +286,71 @@ a quadratic one, as in the glass slipper scenario.</p>
 <span><span class="co">#&gt;  var_s      0.350   0.045   7.80 &lt;0.001</span></span>
 <span><span class="co">#&gt;  resid_var  1.324   0.066  20.05 &lt;0.001</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; -2LL = 6202.2 | npar = 6 | AIC = 6214.2 | BIC = 6238.1</span></span></code></pre></div>
+<span><span class="co">#&gt; -2LL = 6202.2 | npar = 6 | AIC = 6214.2 | BIC = 6238.1</span></span>
+<span><span class="co">#&gt; Observed time range: -0.25 to 3.25. mean_i refers to time = 0; slopes are per 1 unit of the time variable.</span></span></code></pre></div>
 <p>Set <code>approx_fit = TRUE</code> to add approximate CFI, RMSEA, and
 SRMR. These come from a lavaan model whose loadings are fixed to the
 sample-average time at each wave. They are descriptive approximations,
 because a saturated model is not defined when loadings differ by person;
 they become less accurate as timing varies more.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/growthTV.html">growthTV</a></span><span class="op">(</span><span class="va">dat</span>, y <span class="op">=</span> <span class="va">y</span>, time <span class="op">=</span> <span class="va">tt</span>, degree <span class="op">=</span> <span class="fl">1</span>, approx_fit <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">$</span><span class="va">approx</span></span>
 <span><span class="co">#&gt;        cfi      rmsea       srmr</span></span>
 <span><span class="co">#&gt; 1 0.998815 0.01667423 0.02763131</span></span></code></pre></div>
 </div>
 <div class="section level2">
+<h2 id="interpreting-the-parameters">Interpreting the parameters<a class="anchor" aria-label="anchor" href="#interpreting-the-parameters"></a>
+</h2>
+<p>Parameters are in the units of your time variable. They are not tied
+to a wave interval or to the average gap between waves.</p>
+<ul>
+<li>
+<strong><code>mean_i</code></strong>: the average expected outcome
+at time = 0 (the origin you chose), not necessarily the first wave.</li>
+<li>
+<strong><code>mean_s</code> (linear model)</strong>: the average
+change in the outcome per 1 unit of time. It is the same whether a
+person’s waves were close together or far apart, because each person’s
+own times enter the model.</li>
+<li>
+<strong><code>mean_s</code> and <code>mean_q</code> (quadratic
+model)</strong>: <code>mean_s</code> is the average rate of change at
+time = 0, and <code>mean_q</code> describes curvature. The average rate
+of change at time <em>t</em> is <code>mean_s + 2 * mean_q * t</code>, so
+it shifts by <code>2 * mean_q</code> per unit of time. In a cubic model,
+<code>mean_c</code> adds the term <code>3 * mean_c * t^2</code> to this
+rate.</li>
+<li>
+<strong><code>var_*</code> and <code>cov_*</code></strong>:
+variances and covariances of the growth factors across people. They also
+depend on the time origin; for example, <code>var_i</code> is the
+variance of status at time = 0, and <code>cov_i_s</code> changes if the
+origin moves.</li>
+<li>
+<strong><code>resid_var</code></strong>: residual variance (shared
+across waves when <code>resid_equal = TRUE</code>).</li>
+</ul>
+<p>For example, in a quadratic model the average rate of change at
+several times can be computed from the estimates:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">quad</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/growthTV.html">growthTV</a></span><span class="op">(</span><span class="va">dat</span>, y <span class="op">=</span> <span class="va">y</span>, time <span class="op">=</span> <span class="va">tt</span>, degree <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">est</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="va">quad</span><span class="op">$</span><span class="va">estimates</span><span class="op">$</span><span class="va">estimate</span>, <span class="va">quad</span><span class="op">$</span><span class="va">estimates</span><span class="op">$</span><span class="va">parameter</span><span class="op">)</span></span>
+<span><span class="va">times</span> <span class="op">&lt;-</span> <span class="fl">0</span><span class="op">:</span><span class="fl">3</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>time <span class="op">=</span> <span class="va">times</span>,</span>
+<span>           rate_of_change <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">est</span><span class="op">[</span><span class="st">"mean_s"</span><span class="op">]</span> <span class="op">+</span> <span class="fl">2</span> <span class="op">*</span> <span class="va">est</span><span class="op">[</span><span class="st">"mean_q"</span><span class="op">]</span> <span class="op">*</span> <span class="va">times</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   time rate_of_change</span></span>
+<span><span class="co">#&gt; 1    0           2.58</span></span>
+<span><span class="co">#&gt; 2    1           2.49</span></span>
+<span><span class="co">#&gt; 3    2           2.40</span></span>
+<span><span class="co">#&gt; 4    3           2.30</span></span></code></pre></div>
+<p>The sample-average time at each wave is used only for the approximate
+CFI, RMSEA, and SRMR (<code>approx_fit = TRUE</code>). It does not enter
+the main estimates.</p>
+</div>
+<div class="section level2">
 <h2 id="choosing-a-baseline-with-slippertv">Choosing a baseline with <code>SlipperTV()</code><a class="anchor" aria-label="anchor" href="#choosing-a-baseline-with-slippertv"></a>
 </h2>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SlipperTV.html">SlipperTV</a></span><span class="op">(</span><span class="va">dat</span>, y <span class="op">=</span> <span class="va">y</span>, time <span class="op">=</span> <span class="va">tt</span>, max_degree <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="va">out</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -185,7 +378,7 @@ model (a significant likelihood-ratio test or a lower BIC, by default).
 The <code>gate</code> argument changes this rule (<code>"lrt"</code>,
 <code>"bic"</code>, or <code>"none"</code>). The conventional choice
 from sequential likelihood-ratio testing is shown for comparison.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out</span><span class="op">$</span><span class="va">selected</span></span>
 <span><span class="co">#&gt; [1] "linear"</span></span>
 <span><span class="va">out</span><span class="op">$</span><span class="va">growth_factors</span></span>
@@ -203,7 +396,7 @@ baseline-model step. For the mixture step,
 into every mixture model. One R option is the <code>lcmm</code> package,
 which fits latent class mixtures of mixed models on long-format data and
 therefore handles individually varying times directly.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://cecileproust-lima.github.io/lcmm/" class="external-link">lcmm</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># wide -&gt; long (outcome and time columns paired by wave)</span></span>

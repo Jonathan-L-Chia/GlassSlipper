@@ -40,12 +40,23 @@ SlipperTV(
 - time:
 
   Character vector of time-score columns, same order as \`y\` (e.g.,
-  \`c("T1", "T2", "T3")\`). A time may be missing only where the
-  matching outcome is missing.
+  \`c("T1", "T2", "T3")\`). Each column holds, for every person, the
+  time of that wave's measurement on one common numeric scale (same unit
+  and same origin in every column). A time may be missing only where the
+  matching outcome is missing. See the section "Constructing the time
+  variables".
 
 - max_degree:
 
-  Highest polynomial degree to compare (1 to 3).
+  Highest polynomial degree to compare (1 to 3). Every model from degree
+  0 (intercept only) up to \`max_degree\` is fitted and compared:
+  \`max_degree = 2\` compares intercept-only, linear, and quadratic
+  models, and \`max_degree = 3\` adds a cubic model. Models are ordered
+  from least to most expansive (fewer to more growth factors), and the
+  most expansive acceptable model is recommended, so \`max_degree\` sets
+  the most expansive model that could be selected. Choose the highest
+  degree you consider theoretically plausible. Needs at least
+  \`max_degree + 2\` waves.
 
 - resid_equal:
 
@@ -87,6 +98,14 @@ An object of class \`"slipperTV"\`: a list with \`fit\`, \`lrt\`,
 
 Likelihood-ratio tests of added growth factors involve variances on a
 boundary and are conservative.
+
+Time scores must be constructed as described in \[growthTV()\] (sections
+"How time enters the model" and "Constructing the time variables"): one
+numeric time column per wave, on a common unit and origin, in the same
+wave order as \`y\`. Parameters of the selected model (available as
+\`selected_fit\`) are interpreted as described in the section
+"Interpreting the parameters" of \[growthTV()\]; for example, \`mean_i\`
+refers to time = 0 and slopes are per 1 unit of the time variable.
 
 ## References
 

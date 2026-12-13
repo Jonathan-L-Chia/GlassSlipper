@@ -89,12 +89,21 @@ model without any recommendation, use [growthTV()].</p>
 
 <dt id="arg-time">time<a class="anchor" aria-label="anchor" href="#arg-time"></a></dt>
 <dd><p>Character vector of time-score columns, same order as `y`
-(e.g., `c("T1", "T2", "T3")`). A time may be missing only where the
-matching outcome is missing.</p></dd>
+(e.g., `c("T1", "T2", "T3")`). Each column holds, for every person, the
+time of that wave's measurement on one common numeric scale (same unit and
+same origin in every column). A time may be missing only where the matching
+outcome is missing. See the section "Constructing the time variables".</p></dd>
 
 
 <dt id="arg-max-degree">max_degree<a class="anchor" aria-label="anchor" href="#arg-max-degree"></a></dt>
-<dd><p>Highest polynomial degree to compare (1 to 3).</p></dd>
+<dd><p>Highest polynomial degree to compare (1 to 3). Every model
+from degree 0 (intercept only) up to `max_degree` is fitted and compared:
+`max_degree = 2` compares intercept-only, linear, and quadratic models, and
+`max_degree = 3` adds a cubic model. Models are ordered from least to most
+expansive (fewer to more growth factors), and the most expansive acceptable
+model is recommended, so `max_degree` sets the most expansive model that
+could be selected. Choose the highest degree you consider theoretically
+plausible. Needs at least `max_degree + 2` waves.</p></dd>
 
 
 <dt id="arg-resid-equal">resid_equal<a class="anchor" aria-label="anchor" href="#arg-resid-equal"></a></dt>
@@ -137,6 +146,13 @@ approximate-fit model.</p></dd>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Likelihood-ratio tests of added growth factors involve variances on
 a boundary and are conservative.</p>
+<p>Time scores must be constructed as described in [growthTV()] (sections "How
+time enters the model" and "Constructing the time variables"): one numeric
+time column per wave, on a common unit and origin, in the same wave order as
+`y`. Parameters of the selected model (available as `selected_fit`) are
+interpreted as described in the section "Interpreting the parameters" of
+[growthTV()]; for example, `mean_i` refers to time = 0 and slopes are per 1
+unit of the time variable.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

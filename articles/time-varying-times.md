@@ -20,15 +20,114 @@ times as their growth-factor loadings (definition variables in OpenMx):
 OpenMx is an optional dependency, so install it first if needed:
 `install.packages("OpenMx")`.
 
-## Data format
+## How time enters the model
 
-Data are wide, with one outcome column and one time column per wave, in
-the same order:
+One model is fitted to the whole sample; growth is not estimated person
+by person. For person *j* at wave *w*, the model is:
+
+    outcome(j, w) = i(j) + s(j) * t(j, w) + q(j) * t(j, w)^2 + residual
+
+`t(j, w)` is that person’s own observed time, taken from the matching
+time column. In a standard growth model, the slope loadings are the same
+for everyone (0, 1, 2, …). Here they are person-specific constants read
+from the data. The growth factors `i`, `s`, and `q` remain latent
+variables with a mean, a variance, and covariances across people. The
+likelihood is computed person by person, so each person contributes
+information according to when they were actually measured. A “wave” is
+only a label that pairs an outcome column with its time column. Times
+are treated as fixed, known values; measurement error in time is not
+modelled.
+
+## Data format and constructing the time variables
+
+Data must be **wide**: one row per person, one outcome column and one
+time column per wave, with the time columns in the same wave order as
+the outcome columns.
 
 | LS_T1 | LS_T2 | LS_T3 | T1  | T2  | T3  |
 |-------|-------|-------|-----|-----|-----|
+| 51.2  | 53.0  | 55.1  | 0.0 | 1.9 | 4.1 |
+| 49.8  | 52.4  | 54.0  | 0.3 | 2.2 | 3.8 |
 
-A time may be missing only where the matching outcome is missing.
+Rules for the time columns:
+
+1.  Each time column gives, for every person, the time of that
+    measurement. All time columns must share **one unit** (for example
+    years) and **one origin**.
+2.  The origin (time = 0) defines the intercept, so choose it
+    deliberately: a common study baseline, a meaningful age (for example
+    age 65), or each person’s own first measurement (time since entry,
+    so the first time column is 0 for everyone).
+3.  Do not use the wave number (1, 2, 3) unless everyone really was
+    measured at equal intervals. Doing so reproduces a standard growth
+    model and discards the timing information.
+4.  If you centre or rescale, apply the **same constant to every time
+    column**. Do not centre each column by its own mean, because that
+    removes differences between waves.
+5.  Avoid raw ages or calendar years (for example 1998, 2004). The
+    intercept would refer to year 0, and squared or cubed values cause
+    numerical problems. Centre them first.
+6.  A time may be missing only where the matching outcome is missing. If
+    a time is missing for an observed outcome, the functions stop with
+    an error.
+
+Common ways to build the columns (these snippets refer to hypothetical
+columns in your own data, so they are not run here):
+
+``` r
+
+tt <- paste0("T", 1:3)
+
+# (a) From interview dates: years since a common study origin
+origin <- as.Date("2010-01-01")
+date_cols <- c("date1", "date2", "date3")
+dat[tt] <- lapply(dat[date_cols], function(d) as.numeric(d - origin) / 365.25)
+
+# (b) From age, centred at a meaningful age (intercept = expected outcome at 65)
+age_cols <- c("age1", "age2", "age3")
+dat[tt] <- lapply(dat[age_cols], function(a) a - 65)
+
+# (c) Time since each person's own first measurement (T1 is 0 for everyone)
+dat[tt] <- lapply(dat[age_cols], function(a) a - dat$age1)
+
+# (d) Change the unit: slopes become change per 2 years
+dat[tt] <- lapply(dat[tt], function(v) v / 2)
+```
+
+If your data are in long format, reshape them to wide first, for example
+with
+`reshape(long_data, direction = "wide", idvar = "id", timevar = "wave", v.names = c("LS", "time"))`,
+and then pass the resulting column names to `y` and `time`.
+
+A quick check before fitting: the range of each time column should look
+like the study design (for example, the first column near 0 and the last
+column near the end of follow-up), and the columns should be in wave
+order.
+
+## Growth models and the `degree` arguments
+
+The shape of the trajectory is set by the polynomial degree. Each step
+up adds one growth factor, with a mean, a variance, and covariances
+across people:
+
+| Degree | Model          | Growth factors     | Minimum waves |
+|--------|----------------|--------------------|---------------|
+| 0      | Intercept only | `i`                | 3             |
+| 1      | Linear         | `i`, `s`           | 3             |
+| 2      | Quadratic      | `i`, `s`, `q`      | 4             |
+| 3      | Cubic          | `i`, `s`, `q`, `c` | 5             |
+
+- In
+  [`growthTV()`](https://jonathan-l-chia.github.io/GlassSlipper/reference/growthTV.md),
+  `degree` chooses the single model that is fitted.
+- In
+  [`SlipperTV()`](https://jonathan-l-chia.github.io/GlassSlipper/reference/SlipperTV.md),
+  `max_degree` chooses the most expansive model considered. All models
+  from degree 0 up to `max_degree` are fitted and compared, so
+  `max_degree = 2` compares intercept-only, linear, and quadratic
+  models. The most expansive acceptable model is recommended, so choose
+  the highest degree you consider theoretically plausible and that your
+  number of waves supports.
 
 ## Example data
 
@@ -72,6 +171,7 @@ lin
 #>  resid_var  1.324   0.066  20.05 <0.001
 #> 
 #> -2LL = 6202.2 | npar = 6 | AIC = 6214.2 | BIC = 6238.1
+#> Observed time range: -0.25 to 3.25. mean_i refers to time = 0; slopes are per 1 unit of the time variable.
 ```
 
 Set `approx_fit = TRUE` to add approximate CFI, RMSEA, and SRMR. These
@@ -86,6 +186,50 @@ growthTV(dat, y = y, time = tt, degree = 1, approx_fit = TRUE)$approx
 #>        cfi      rmsea       srmr
 #> 1 0.998815 0.01667423 0.02763131
 ```
+
+## Interpreting the parameters
+
+Parameters are in the units of your time variable. They are not tied to
+a wave interval or to the average gap between waves.
+
+- **`mean_i`**: the average expected outcome at time = 0 (the origin you
+  chose), not necessarily the first wave.
+- **`mean_s` (linear model)**: the average change in the outcome per 1
+  unit of time. It is the same whether a person’s waves were close
+  together or far apart, because each person’s own times enter the
+  model.
+- **`mean_s` and `mean_q` (quadratic model)**: `mean_s` is the average
+  rate of change at time = 0, and `mean_q` describes curvature. The
+  average rate of change at time *t* is `mean_s + 2 * mean_q * t`, so it
+  shifts by `2 * mean_q` per unit of time. In a cubic model, `mean_c`
+  adds the term `3 * mean_c * t^2` to this rate.
+- **`var_*` and `cov_*`**: variances and covariances of the growth
+  factors across people. They also depend on the time origin; for
+  example, `var_i` is the variance of status at time = 0, and `cov_i_s`
+  changes if the origin moves.
+- **`resid_var`**: residual variance (shared across waves when
+  `resid_equal = TRUE`).
+
+For example, in a quadratic model the average rate of change at several
+times can be computed from the estimates:
+
+``` r
+
+quad <- growthTV(dat, y = y, time = tt, degree = 2)
+est <- setNames(quad$estimates$estimate, quad$estimates$parameter)
+times <- 0:3
+data.frame(time = times,
+           rate_of_change = round(unname(est["mean_s"] + 2 * est["mean_q"] * times), 2))
+#>   time rate_of_change
+#> 1    0           2.58
+#> 2    1           2.49
+#> 3    2           2.40
+#> 4    3           2.30
+```
+
+The sample-average time at each wave is used only for the approximate
+CFI, RMSEA, and SRMR (`approx_fit = TRUE`). It does not enter the main
+estimates.
 
 ## Choosing a baseline with `SlipperTV()`
 
